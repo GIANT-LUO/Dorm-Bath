@@ -1,0 +1,1765 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#F6F8FA" />
+<title>宿舍浴室预约</title>
+<style>
+/* ============================================================
+   0. 设计令牌
+   ============================================================ */
+:root{
+  --bg:#F6F8FA;            /* 页面底色 */
+  --card:#FFFFFF;
+  --ink:#16232B;           /* 主文字：深灰 */
+  --ink-2:#5A6B74;         /* 次文字 */
+  --ink-3:#8A99A2;         /* 辅助文字 */
+  --line:#E4EAEE;          /* 描边 */
+  --line-soft:#EDF1F3;
+  --primary:#0E8F9B;       /* 主色：清爽青蓝 */
+  --primary-deep:#0A6F79;  /* 主色文字版（保证对比度） */
+  --primary-soft:#E7F5F6;
+  --primary-line:#BFE3E6;
+  --grey-bg:#F1F4F5;
+  --grey-ink:#6E7C85;
+  --past-bg:#F8FAFB;
+  --past-ink:#B3BEC4;
+  --danger:#B4482F;
+  --danger-soft:#FBEDEA;
+  --success:#2F8F5B;
+  --warn:#A9701C;
+  --radius:16px;
+  --shadow:0 1px 2px rgba(22,35,43,.04), 0 6px 18px rgba(22,35,43,.05);
+  --shadow-lift:0 6px 18px rgba(14,143,155,.22);
+}
+
+/* ============================================================
+   1. 基础排版
+   ============================================================ */
+*{box-sizing:border-box;}
+[hidden]{display:none !important;} /* 防止 .banner{display:flex} 之类的规则把 hidden 元素又显示出来 */
+html{-webkit-text-size-adjust:100%;}
+body{
+  margin:0;
+  background:#E8EEF0;
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:15px;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+body.is-locked{overflow:hidden;}
+h1,h2,h3,p{margin:0;}
+button{font-family:inherit;}
+b{font-weight:650;}
+
+.app{
+  max-width:430px;
+  min-height:100vh;
+  margin:0 auto;
+  padding:0 16px calc(28px + env(safe-area-inset-bottom));
+  background:var(--bg);
+  box-shadow:0 0 0 1px rgba(22,35,43,.04);
+}
+
+/* ============================================================
+   2. 顶部标题
+   ============================================================ */
+.topbar{padding:20px 0 14px;}
+.topbar-top{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.kicker{
+  font-size:11px;
+  letter-spacing:.1em;
+  color:var(--ink-3);
+  font-weight:500;
+}
+.page-title{
+  margin-top:6px;
+  font-size:25px;
+  line-height:1.25;
+  font-weight:700;
+  letter-spacing:-.01em;
+}
+.page-meta{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  margin-top:6px;
+  font-size:13px;
+  color:var(--ink-2);
+  font-variant-numeric:tabular-nums;
+}
+.live-dot{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--success);
+  box-shadow:0 0 0 3px rgba(47,143,91,.13);
+}
+
+/* 通用图标按钮（点击区 >= 44px） */
+.icon-btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:44px;height:44px;
+  padding:0;
+  border:1px solid var(--line);
+  border-radius:13px;
+  background:#fff;
+  color:var(--ink-2);
+  cursor:pointer;
+  transition:background .18s ease,border-color .18s ease,transform .12s ease;
+}
+.icon-btn:active{transform:scale(.95);}
+.icon-btn svg{width:19px;height:19px;}
+.icon-btn.is-spinning svg{animation:spin .9s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ============================================================
+   3. 提示条
+   ============================================================ */
+.banner{
+  display:flex;
+  gap:10px;
+  padding:12px 14px;
+  margin-bottom:12px;
+  border-radius:14px;
+  border:1px solid #F0DFC4;
+  background:#FDF7EC;
+  color:#7A5312;
+}
+.banner[data-tone="error"]{border-color:#F3D7CF;background:#FDF3F0;color:#8C3A26;}
+.banner-icon{flex:0 0 auto;padding-top:1px;color:currentColor;}
+.banner-icon svg{width:18px;height:18px;}
+.banner-title{font-size:13px;font-weight:650;}
+.banner-text{margin-top:3px;font-size:12.5px;line-height:1.5;opacity:.92;}
+.banner .link-btn{margin-top:6px;}
+
+/* ============================================================
+   4. 日期横向选择栏
+   ============================================================ */
+.date-strip{
+  position:relative;
+  display:flex;
+  gap:8px;
+  overflow-x:auto;
+  padding:2px 0 14px;
+  scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;
+}
+.date-strip::-webkit-scrollbar{display:none;}
+.date-card{
+  flex:0 0 58px;
+  min-height:74px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:1px;
+  padding:8px 0;
+  border:1px solid var(--line);
+  border-radius:15px;
+  background:var(--card);
+  color:var(--ink);
+  cursor:pointer;
+  transition:background .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .12s ease;
+}
+.date-card:active{transform:scale(.96);}
+.date-card .dw{font-size:11px;color:var(--ink-3);letter-spacing:.02em;}
+.date-card .dd{font-size:19px;font-weight:650;line-height:1.15;font-variant-numeric:tabular-nums;}
+.date-card .dm{font-size:10px;color:var(--ink-3);}
+.date-card.is-today{border-color:var(--primary-line);box-shadow:inset 0 0 0 1px var(--primary-line);}
+.date-card.is-today .dw{color:var(--primary-deep);font-weight:600;}
+.date-card.is-selected{
+  background:var(--primary);
+  border-color:var(--primary);
+  color:#fff;
+  box-shadow:var(--shadow-lift);
+}
+.date-card.is-selected .dw,
+.date-card.is-selected .dm{color:rgba(255,255,255,.86);}
+
+/* ============================================================
+   5. 卡片容器 / 当日概况
+   ============================================================ */
+.panel{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+  padding:14px 16px;
+  margin-bottom:12px;
+}
+.day-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.day-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.day-date{font-size:16px;font-weight:650;letter-spacing:-.01em;}
+.day-tag{
+  font-size:10.5px;
+  padding:2px 7px;
+  border-radius:999px;
+  background:var(--grey-bg);
+  color:var(--grey-ink);
+  font-weight:600;
+}
+.day-tag.is-today{background:var(--primary-soft);color:var(--primary-deep);}
+.day-stat{
+  margin-top:6px;
+  font-size:12.5px;
+  color:var(--ink-2);
+  font-variant-numeric:tabular-nums;
+}
+.ticks{display:grid;grid-template-columns:repeat(35,1fr);gap:2px;height:8px;margin-top:10px;}
+.tick{border-radius:2px;background:#DCE6EA;}
+.tick-free{background:#D3E2E6;}
+.tick-booked{background:#9DB0B8;}
+.tick-mine{background:var(--primary);}
+.tick-past{background:#EDF1F3;}
+
+/* ============================================================
+   6. 预约人
+   ============================================================ */
+.name-row{display:flex;align-items:flex-end;gap:10px;}
+.name-field{flex:1 1 auto;min-width:0;}
+.field-label{display:block;font-size:12px;color:var(--ink-3);font-weight:500;margin-bottom:6px;}
+.field-input{
+  width:100%;
+  height:44px;
+  padding:0 12px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:#F8FAFB;
+  color:var(--ink);
+  font-family:inherit;
+  font-size:16px; /* 16px 避免 iOS 聚焦时自动放大 */
+  transition:border-color .18s ease,background .18s ease,box-shadow .18s ease;
+}
+.field-input::placeholder{color:#A9B5BC;font-size:14px;}
+.field-input:focus{
+  outline:none;
+  border-color:var(--primary);
+  background:#fff;
+  box-shadow:0 0 0 3px rgba(14,143,155,.12);
+}
+.field-input.is-invalid{border-color:#DDA695;background:#FDF4F2;}
+.field-hint{margin-top:7px;font-size:11.5px;color:var(--ink-3);}
+
+/* ============================================================
+   7. 按钮
+   ============================================================ */
+.btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-height:44px;
+  padding:0 14px;
+  border:0;
+  border-radius:12px;
+  font-family:inherit;
+  font-size:14px;
+  font-weight:600;
+  line-height:1;
+  white-space:nowrap;
+  cursor:pointer;
+  transition:background .18s ease,color .18s ease,opacity .18s ease,transform .12s ease;
+}
+.btn:active{transform:scale(.97);}
+.btn svg{width:16px;height:16px;}
+.btn-primary{background:var(--primary);color:#fff;}
+.btn-primary:active{background:var(--primary-deep);}
+.btn-soft{background:var(--primary-soft);color:var(--primary-deep);}
+.btn-ghost{background:var(--grey-bg);color:var(--ink-2);}
+.btn-danger{background:var(--danger-soft);color:var(--danger);}
+.btn-danger-solid{background:var(--danger);color:#fff;}
+.btn-block{display:flex;width:100%;min-height:50px;font-size:15px;}
+.btn-sm{min-height:36px;padding:0 12px;font-size:12.5px;border-radius:10px;}
+.btn[disabled]{opacity:.45;cursor:not-allowed;transform:none;}
+.link-btn{
+  border:0;background:none;padding:0;
+  color:var(--primary-deep);
+  font-family:inherit;font-size:12.5px;font-weight:600;
+  cursor:pointer;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+
+/* ============================================================
+   8. 时段列表：左侧时间轴 + 右侧卡片
+   ============================================================ */
+.slots-head{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:10px;
+  margin:16px 2px 10px;
+}
+.slots-head h2{font-size:14px;font-weight:650;}
+.slots-note{font-size:11.5px;color:var(--ink-3);}
+.slots{display:flex;flex-direction:column;gap:8px;}
+
+.slot{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:stretch;}
+.slot-gutter{
+  position:relative;
+  padding:14px 0 0;
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+}
+/* 时间轴竖线 */
+.slot-gutter::after{
+  content:"";
+  position:absolute;
+  right:-6px;top:0;bottom:0;
+  width:1px;
+  background:var(--line);
+}
+/* 时间轴节点 */
+.slot-gutter::before{
+  content:"";
+  position:absolute;
+  right:-6px;top:22px;
+  width:7px;height:7px;
+  border-radius:50%;
+  border:1.5px solid #C9D6DB;
+  background:#fff;
+  transform:translate(50%,0);
+  z-index:2;
+  transition:background .18s ease,border-color .18s ease;
+}
+.slot-start{
+  display:block;
+  font-size:13px;
+  font-weight:650;
+  letter-spacing:.01em;
+  color:var(--ink);
+}
+.slot-end{display:block;font-size:10.5px;color:var(--ink-3);}
+.slot-crossday{
+  display:inline-block;
+  margin-bottom:1px;
+  font-size:9.5px;
+  font-weight:600;
+  color:var(--primary-deep);
+  background:var(--primary-soft);
+  border-radius:4px;
+  padding:0 4px;
+  line-height:14px;
+}
+
+.slot-card{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  min-height:66px;
+  padding:10px 12px;
+  border:1px solid var(--line);
+  border-radius:14px;
+  background:var(--card);
+  transition:background .18s ease,border-color .18s ease,box-shadow .18s ease,opacity .18s ease,transform .12s ease;
+}
+.slot-main{min-width:0;}
+.slot-status{
+  font-size:14px;
+  font-weight:650;
+  letter-spacing:-.01em;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.slot-sub{
+  margin-top:2px;
+  font-size:11.5px;
+  color:var(--ink-3);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+/* 状态 1：可预约 */
+.slot.is-free .slot-card{cursor:pointer;}
+.slot.is-free .slot-card:active{transform:scale(.995);border-color:var(--primary-line);}
+.slot.is-free .slot-status{color:var(--ink);}
+.slot.is-free .slot-gutter::before{border-color:var(--primary);}
+.slot.is-free .btn-book{background:var(--primary-soft);color:var(--primary-deep);}
+.slot.is-free .btn-book:active{background:var(--primary-line);}
+
+/* 状态 2：已占用（他人） */
+.slot.is-booked .slot-card{background:var(--grey-bg);border-color:#E3E9EC;}
+.slot.is-booked .slot-status{color:var(--grey-ink);font-weight:600;}
+.slot.is-booked .slot-sub{color:#93A1A9;}
+.slot.is-booked .slot-gutter::before{background:#B7C4CA;border-color:#B7C4CA;}
+.slot.is-booked .slot-start{color:var(--ink-2);}
+
+/* 状态 3：我的预约 */
+.slot.is-mine .slot-card{
+  border-color:var(--primary);
+  box-shadow:0 0 0 1px rgba(14,143,155,.14);
+  background:#fff;
+}
+.slot.is-mine .slot-status{color:var(--primary-deep);}
+.slot.is-mine .slot-gutter::before{background:var(--primary);border-color:var(--primary);}
+.slot.is-mine .btn-cancel{background:var(--danger-soft);color:var(--danger);}
+
+/* 状态 4：已过期 */
+.slot.is-past .slot-card{background:var(--past-bg);border-color:var(--line-soft);opacity:.72;}
+.slot.is-past .slot-status{color:var(--past-ink);font-weight:600;}
+.slot.is-past .slot-sub{color:#C3CDD2;}
+.slot.is-past .slot-start{color:#AEBAC0;}
+.slot.is-past .slot-end{color:#C6D0D5;}
+.slot.is-past .slot-gutter::before{background:#E3E9EC;border-color:#E3E9EC;}
+
+.slot-action{flex:0 0 auto;}
+
+/* 骨架屏 */
+.skeleton{
+  height:66px;
+  border-radius:14px;
+  background:linear-gradient(90deg,#EFF3F5 25%,#F6F9FA 37%,#EFF3F5 63%);
+  background-size:400% 100%;
+  animation:shimmer 1.4s ease infinite;
+}
+@keyframes shimmer{0%{background-position:100% 0;}100%{background-position:0 0;}}
+
+.empty{
+  padding:30px 16px;
+  border:1px dashed var(--line);
+  border-radius:14px;
+  background:#FCFDFD;
+  text-align:center;
+  font-size:13px;
+  line-height:1.6;
+  color:var(--ink-3);
+}
+
+/* ============================================================
+   9. 页脚
+   ============================================================ */
+.foot{margin-top:18px;text-align:center;}
+.foot p{font-size:11.5px;line-height:1.7;color:var(--ink-3);}
+.foot .sync{margin-top:4px;font-variant-numeric:tabular-nums;color:#A3AFB6;}
+
+/* ============================================================
+   10. 底部抽屉
+   ============================================================ */
+.sheet-root{
+  position:fixed;inset:0;z-index:60;
+  display:flex;align-items:flex-end;justify-content:center;
+}
+.sheet-backdrop{
+  position:absolute;inset:0;
+  background:rgba(16,28,34,.44);
+  opacity:0;
+  transition:opacity .2s ease;
+}
+.sheet-panel{
+  position:relative;
+  width:100%;
+  max-width:430px;
+  max-height:88vh;
+  overflow-y:auto;
+  padding:8px 18px calc(18px + env(safe-area-inset-bottom));
+  border-radius:22px 22px 0 0;
+  background:#fff;
+  box-shadow:0 -10px 34px rgba(16,28,34,.18);
+  transform:translateY(100%);
+  transition:transform .24s cubic-bezier(.32,.72,.28,1);
+}
+.sheet-root.is-open .sheet-backdrop{opacity:1;}
+.sheet-root.is-open .sheet-panel{transform:translateY(0);}
+.sheet-grabber{
+  width:38px;height:4px;
+  margin:4px auto 6px;
+  border-radius:999px;
+  background:#DFE6E9;
+}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.sheet-title{font-size:17px;font-weight:700;letter-spacing:-.01em;}
+.sheet-body{padding-top:12px;}
+.sheet-tip{margin-top:12px;font-size:11.5px;line-height:1.6;color:var(--ink-3);}
+
+.sheet-slot{
+  padding:14px 16px;
+  border-radius:16px;
+  background:var(--primary-soft);
+  border:1px solid var(--primary-line);
+}
+.sheet-time{
+  font-size:26px;
+  font-weight:700;
+  line-height:1.2;
+  color:var(--primary-deep);
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.01em;
+}
+.sheet-time .dash{margin:0 6px;opacity:.55;font-weight:500;}
+.sheet-date{margin-top:4px;font-size:12.5px;color:#3B7C82;}
+
+.field-error{
+  margin-top:8px;
+  font-size:12px;
+  color:var(--danger);
+  font-weight:500;
+}
+.sheet-body .field-label{margin-top:16px;}
+.sheet-body .btn-block{margin-top:16px;}
+
+/* 我的预约 */
+.mine-search{display:flex;gap:8px;}
+.mine-search .field-input{flex:1 1 auto;}
+.mine-search .btn{flex:0 0 auto;}
+.mine-summary{margin:12px 0 8px;font-size:12px;color:var(--ink-3);}
+.mine-list{display:flex;flex-direction:column;gap:8px;}
+.mine-item{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:11px 12px;
+  border:1px solid var(--line);
+  border-radius:14px;
+  background:#fff;
+}
+.mine-item.is-cancelled,
+.mine-item.is-past{background:var(--past-bg);border-color:var(--line-soft);opacity:.75;}
+.mine-main{min-width:0;}
+.mine-time{
+  font-size:13px;
+  font-weight:600;
+  color:var(--ink);
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.mine-item.is-cancelled .mine-time,
+.mine-item.is-past .mine-time{color:var(--ink-3);}
+.mine-dash{margin:0 5px;color:var(--ink-3);}
+.mine-sub{margin-top:2px;font-size:11.5px;color:var(--ink-3);}
+.mine-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:0 0 auto;}
+.chip{
+  font-size:10.5px;
+  font-weight:650;
+  padding:2px 7px;
+  border-radius:999px;
+  white-space:nowrap;
+}
+.chip-ok{background:var(--primary-soft);color:var(--primary-deep);}
+.chip-mute{background:#EEF1F3;color:#8A99A2;}
+.chip-warn{background:#FBF1E2;color:var(--warn);}
+
+/* ============================================================
+   11. 居中弹窗
+   ============================================================ */
+.dialog-root{
+  position:fixed;inset:0;z-index:80;
+  display:flex;align-items:center;justify-content:center;
+  padding:24px;
+}
+.dialog-backdrop{
+  position:absolute;inset:0;
+  background:rgba(16,28,34,.46);
+  opacity:0;
+  transition:opacity .18s ease;
+}
+.dialog-card{
+  position:relative;
+  width:100%;
+  max-width:320px;
+  padding:24px 20px 18px;
+  border-radius:20px;
+  background:#fff;
+  text-align:center;
+  box-shadow:0 18px 50px rgba(16,28,34,.22);
+  opacity:0;
+  transform:scale(.94);
+  transition:opacity .18s ease,transform .18s ease;
+}
+.dialog-root.is-open .dialog-backdrop{opacity:1;}
+.dialog-root.is-open .dialog-card{opacity:1;transform:scale(1);}
+.dialog-icon{
+  width:48px;height:48px;
+  margin:0 auto 12px;
+  display:flex;align-items:center;justify-content:center;
+  border-radius:50%;
+  background:var(--primary-soft);
+  color:var(--primary-deep);
+}
+.dialog-icon svg{width:24px;height:24px;}
+.dialog-icon.tone-success{background:#E9F6EF;color:var(--success);}
+.dialog-icon.tone-error{background:var(--danger-soft);color:var(--danger);}
+.dialog-icon.tone-warning{background:#FBF1E2;color:var(--warn);}
+.dialog-icon.tone-confirm{background:var(--grey-bg);color:var(--ink-2);}
+.dialog-title{font-size:17px;font-weight:700;letter-spacing:-.01em;}
+.dialog-text{margin-top:8px;font-size:13px;line-height:1.65;color:var(--ink-2);}
+.dialog-actions{display:flex;gap:8px;margin-top:20px;}
+.dialog-actions .btn{flex:1 1 0;}
+
+/* ============================================================
+   12. 无障碍 / 降级
+   ============================================================ */
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px;}
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ===== 顶部：标题 + 当前时间 ===== -->
+  <header class="topbar">
+    <div class="topbar-top">
+      <span class="kicker">公共浴室 · 单间淋浴 · 30 分钟一场</span>
+      <button id="btnRefresh" class="icon-btn" type="button" aria-label="刷新预约数据">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"></path>
+          <path d="M20.5 4.5v5h-5"></path>
+        </svg>
+      </button>
+    </div>
+    <h1 class="page-title">宿舍浴室预约</h1>
+    <div class="page-meta">
+      <span class="live-dot" aria-hidden="true"></span>
+      <span id="clockText">--月--日 --:--</span>
+    </div>
+  </header>
+
+  <!-- ===== 提示条（未配置 / 加载失败） ===== -->
+  <div id="banner" class="banner" data-tone="warn" hidden>
+    <div class="banner-icon" id="bannerIcon"></div>
+    <div class="banner-body">
+      <p class="banner-title" id="bannerTitle"></p>
+      <p class="banner-text" id="bannerText"></p>
+      <button class="link-btn" id="bannerAction" type="button" hidden></button>
+    </div>
+  </div>
+
+  <!-- ===== 日期选择：标准日历日期 ===== -->
+  <nav class="date-strip" id="dateStrip" aria-label="选择预约日期"></nav>
+
+  <!-- ===== 当日概况 ===== -->
+  <section class="panel day-panel">
+    <div class="day-head">
+      <div class="day-left">
+        <span class="day-date" id="dayDate">--月--日</span>
+        <span class="day-tag" id="dayTag">今天</span>
+      </div>
+      <button class="link-btn" id="btnToday" type="button" hidden>回到今天</button>
+    </div>
+    <p class="day-stat" id="dayStat" aria-live="polite">可预约 <b>0</b> 段 · 已占用 <b>0</b> 段</p>
+    <div class="ticks" id="ticks" aria-hidden="true"></div>
+  </section>
+
+  <!-- ===== 预约人 ===== -->
+  <section class="panel name-panel">
+    <div class="name-row">
+      <div class="name-field">
+        <label class="field-label" for="nameInput">预约人</label>
+        <input id="nameInput" class="field-input" type="text" maxlength="10" autocomplete="name" placeholder="姓名，2–10 个中文或字母" />
+      </div>
+      <button id="btnMine" class="btn btn-soft" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="8" r="3.4"></circle>
+          <path d="M4.8 20c.6-3.6 3.6-5.6 7.2-5.6s6.6 2 7.2 5.6"></path>
+        </svg>
+        我的预约
+      </button>
+    </div>
+    <p class="field-hint">姓名会记在这台手机上，下次打开自动填好</p>
+  </section>
+
+  <!-- ===== 时段列表 ===== -->
+  <div class="slots-head">
+    <h2 id="slotsTitle">全部时段</h2>
+    <span class="slots-note">07:00 — 次日 00:30</span>
+  </div>
+  <section class="slots" id="slotList" aria-live="polite"></section>
+
+  <footer class="foot">
+    <p>同一时段只允许 1 人 · 同姓名最多同时 3 个预约 · 开场前 30 分钟内不可取消</p>
+    <p class="sync" id="syncNote">正在连接…</p>
+  </footer>
+</div>
+
+<!-- ===== 底部抽屉 ===== -->
+<div class="sheet-root" id="sheetRoot" hidden>
+  <div class="sheet-backdrop" data-action="close-sheet"></div>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-grabber" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="sheetTitle">确认预约</h2>
+      <button class="icon-btn" type="button" data-action="close-sheet" aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18"></path>
+        </svg>
+      </button>
+    </div>
+    <div class="sheet-body" id="sheetBody"></div>
+  </div>
+</div>
+
+<!-- ===== 居中弹窗 ===== -->
+<div class="dialog-root" id="dialogRoot" hidden>
+  <div class="dialog-backdrop" data-action="dialog-cancel"></div>
+  <div class="dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="dialogTitle">
+    <div class="dialog-icon" id="dialogIcon"></div>
+    <h3 class="dialog-title" id="dialogTitle"></h3>
+    <p class="dialog-text" id="dialogText"></p>
+    <div class="dialog-actions">
+      <button class="btn btn-ghost" id="dialogCancel" type="button" hidden>再想想</button>
+      <button class="btn btn-primary" id="dialogOk" type="button">知道了</button>
+    </div>
+  </div>
+</div>
+
+<noscript>
+  <p style="padding:16px;font-size:14px;">这个页面需要开启 JavaScript 才能预约。</p>
+</noscript>
+
+<!-- Supabase JS SDK（锁定 2.120.1 版本 + SRI 校验；新版 publishable key 与旧版 anon key 都支持） -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"
+        integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7"
+        crossorigin="anonymous"></script>
+
+<script>
+/* ============================================================================
+ * 宿舍浴室时段预约 · 单文件前端
+ * 数据：Supabase（Postgres + PostgREST + Realtime）
+ * 结构：
+ *   1) 配置区        2) 业务常量      3) 时间/姓名工具
+ *   4) 数据层        5) 渲染层       6) 交互层
+ *   7) 弹窗/抽屉     8) 初始化
+ * ==========================================================================*/
+(function () {
+  'use strict';
+
+  /* ==========================================================================
+     1. 配置区 —— 只需要改这两行
+     ========================================================================== */
+  const SUPABASE_URL = 'https://sb_publishable_0RnuGnV4SnxdJw2daSngZw_LfY6VU_n.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVucmNkYWdyeHFsd2F0ZG5yY2x6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2NDUzOTIsImV4cCI6MjExMzIyMTM5Mn0.v36qogK_LmDsz3pce7xLSiXIE7N3lZMTzWtksHA15qQ';
+
+  /* ==========================================================================
+     2. 业务常量
+     ========================================================================== */
+  const SLOT_MINUTES      = 30;             // 每场 30 分钟
+  const OPEN_MINUTE       = 7 * 60;         // 07:00 开门
+  const CLOSE_MINUTE      = 24 * 60 + 30;   // 次日 00:30 收场
+  const BOOKING_DAYS      = 14;             // 可预约天数（含今天），想改天数只改这里
+  const MAX_ACTIVE        = 3;              // 同姓名最多同时持有的有效预约
+  const CANCEL_LOCK_MIN   = 30;             // 开场前 N 分钟内不可取消
+  const NAME_PATTERN      = /^[A-Za-z\u4e00-\u9fa5]{2,10}$/;
+  const LS_NAME_KEY       = 'dormBath.bookingName';
+  const WEEK_CN           = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+  const CONFIGURED =
+    SUPABASE_URL.indexOf('YOUR-PROJECT-REF') === -1 &&
+    /^https?:\/\//.test(SUPABASE_URL) &&
+    SUPABASE_ANON_KEY.indexOf('YOUR-ANON') === -1 &&
+    SUPABASE_ANON_KEY.length > 40;
+
+  /* ==========================================================================
+     3. 时间与姓名工具
+     ========================================================================== */
+  const pad2 = function (n) { return String(n).padStart(2, '0'); };
+
+  /** Date -> 'YYYY-MM-DD'（浏览器本地时区） */
+  function dateKeyOf(d) {
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  /** 'YYYY-MM-DD' -> 本地当天 00:00 的 Date */
+  function keyToDate(key) {
+    const p = key.split('-').map(Number);
+    return new Date(p[0], p[1] - 1, p[2], 0, 0, 0, 0);
+  }
+  function todayKey() { return dateKeyOf(new Date()); }
+  /** 在日期键上加减天数 */
+  function shiftDay(key, offset) {
+    const d = keyToDate(key);
+    d.setDate(d.getDate() + offset);
+    return dateKeyOf(d);
+  }
+  function fmtClock(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  /** 时段文字：跨天（00:00—00:30）自动加"次日"前缀 */
+  function slotRangeLabel(dateKeyValue, start, end) {
+    const cross = dateKeyOf(start) !== dateKeyValue;
+    return (cross ? '次日 ' : '') + fmtClock(start) + '–' + fmtClock(end);
+  }
+  function fmtDateCn(key) {
+    const d = keyToDate(key);
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK_CN[d.getDay()];
+  }
+  function relLabel(key) {
+    const t = todayKey();
+    if (key === t) return '今天';
+    if (key === shiftDay(t, 1)) return '明天';
+    if (key === shiftDay(t, 2)) return '后天';
+    return WEEK_CN[keyToDate(key).getDay()];
+  }
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function normalizeName(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
+
+  /**
+   * 生成某一天的时段列表（本地时区）
+   * 关键：分钟偏移从当天 00:00 起算，1440 分钟 = 次日 00:00，
+   * 因此 00:00—00:30 这一段自然落到"次日"，但归属日期仍是所选日期。
+   */
+  function buildSlots(dateKeyValue) {
+    const base = keyToDate(dateKeyValue);
+    const baseMs = base.getTime();
+    const slots = [];
+    for (let m = OPEN_MINUTE; m < CLOSE_MINUTE; m += SLOT_MINUTES) {
+      const start = new Date(baseMs + m * 60000);
+      const end = new Date(start.getTime() + SLOT_MINUTES * 60000);
+      slots.push({
+        key: dateKeyValue + '#' + m,
+        dateKey: dateKeyValue,
+        minute: m,
+        start: start,
+        end: end,
+        crossDay: m >= 1440   // 次日 00:00 之后
+      });
+    }
+    return slots;
+  }
+
+  /** 姓名校验：必填、2–10 字、仅中文/字母、去空格 */
+  function validateName(raw) {
+    const name = String(raw == null ? '' : raw).trim();
+    if (!name) return { ok: false, message: '请填写预约人姓名' };
+    if (name.length < 2 || name.length > 10) return { ok: false, message: '姓名需 2–10 个字符' };
+    if (!NAME_PATTERN.test(name)) return { ok: false, message: '只能填中文或字母，不能有数字、空格和符号' };
+    return { ok: true, name: name };
+  }
+
+  /* ==========================================================================
+     4. 状态
+     ========================================================================== */
+  const state = {
+    today: todayKey(),
+    selected: todayKey(),
+    bookings: [],
+    name: '',
+    loading: true,
+    loadError: '',
+    syncedAt: null,
+    sheet: null,
+    mineName: '',
+    busy: false
+  };
+
+  let db = null;
+  let lastSelectedKey = '';
+
+  /* DOM 引用 */
+  const el = {
+    clockText: document.getElementById('clockText'),
+    btnRefresh: document.getElementById('btnRefresh'),
+    banner: document.getElementById('banner'),
+    bannerIcon: document.getElementById('bannerIcon'),
+    bannerTitle: document.getElementById('bannerTitle'),
+    bannerText: document.getElementById('bannerText'),
+    bannerAction: document.getElementById('bannerAction'),
+    dateStrip: document.getElementById('dateStrip'),
+    dayDate: document.getElementById('dayDate'),
+    dayTag: document.getElementById('dayTag'),
+    btnToday: document.getElementById('btnToday'),
+    dayStat: document.getElementById('dayStat'),
+    ticks: document.getElementById('ticks'),
+    nameInput: document.getElementById('nameInput'),
+    btnMine: document.getElementById('btnMine'),
+    slotsTitle: document.getElementById('slotsTitle'),
+    slotList: document.getElementById('slotList'),
+    syncNote: document.getElementById('syncNote'),
+    sheetRoot: document.getElementById('sheetRoot'),
+    sheetTitle: document.getElementById('sheetTitle'),
+    sheetBody: document.getElementById('sheetBody'),
+    dialogRoot: document.getElementById('dialogRoot'),
+    dialogIcon: document.getElementById('dialogIcon'),
+    dialogTitle: document.getElementById('dialogTitle'),
+    dialogText: document.getElementById('dialogText'),
+    dialogCancel: document.getElementById('dialogCancel'),
+    dialogOk: document.getElementById('dialogOk')
+  };
+
+  /* ==========================================================================
+     5. 图标（内联 SVG，不引外部图标库）
+     ========================================================================== */
+  const ICON = {
+    refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"></path><path d="M20.5 4.5v5h-5"></path></svg>',
+    alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5 21 20H3L12 4.5z"></path><path d="M12 10v4"></path><path d="M12 17.2h.01"></path></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5 9.5 17.5 20 6.5"></path></svg>',
+    close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>',
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 11v5.5"></path><path d="M12 7.8h.01"></path></svg>',
+    question: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"></circle><path d="M9.6 9.4a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.4v.4"></path><path d="M12 17h.01"></path></svg>'
+  };
+
+  /* ==========================================================================
+     6. 数据层：Supabase
+     ========================================================================== */
+  function initClient() {
+    if (!CONFIGURED || !window.supabase) return null;
+    return window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false }
+    });
+  }
+
+  /**
+   * 拉取远程数据
+   * 取 [今天-7天, 今天+BOOKING_DAYS-1] 的记录：
+   * 往前 7 天用于"我的预约"里能看到刚过去的记录；往后的范围与日期栏一致。
+   */
+  async function refresh(options) {
+    const silent = !!(options && options.silent);
+    if (!db) { state.loading = false; renderAll(); return; }
+    if (!silent) state.loading = true;
+
+    state.today = todayKey();
+    const from = shiftDay(state.today, -7);
+    const to = shiftDay(state.today, BOOKING_DAYS - 1);
+
+    try {
+      const res = await db
+        .from('bookings')
+        .select('id,slot_date,slot_start,slot_end,name,status,created_at')
+        .gte('slot_date', from)
+        .lte('slot_date', to)
+        .order('slot_start', { ascending: true });
+
+      if (res.error) throw res.error;
+      state.bookings = res.data || [];
+      state.loadError = '';
+      state.syncedAt = new Date();
+    } catch (err) {
+      // 常见是 URL 填错 / 网络被拦，把浏览器术语翻译成人话
+      const raw = (err && (err.message || err.details)) || '';
+      state.loadError = /Failed to fetch|NetworkError|Load failed|fetch/i.test(raw)
+        ? '连不上 Supabase。检查 index.html 里的项目 URL 是否填对、网络是否正常。'
+        : (raw || '网络异常，请检查连接');
+    } finally {
+      state.loading = false;
+      renderAll();
+    }
+  }
+
+  /** 该时段当前是否已被有效预约占用（返回 booking 或 null） */
+  function findActiveBooking(slot) {
+    const t = slot.start.getTime();
+    for (let i = 0; i < state.bookings.length; i++) {
+      const b = state.bookings[i];
+      if (b.status !== 'active') continue;
+      if (new Date(b.slot_start).getTime() === t) return b;
+    }
+    return null;
+  }
+
+  function isMyName(name) {
+    return !!state.name && normalizeName(name) === normalizeName(state.name);
+  }
+
+  /** 提交预约：前端三道校验 + 数据库唯一索引/触发器兜底 */
+  async function submitBooking(slot, rawName) {
+    if (state.busy) return;
+
+    const input = document.getElementById('sheetName');
+    const errEl = document.getElementById('sheetError');
+    const check = validateName(rawName);
+
+    if (!check.ok) {
+      if (errEl) { errEl.textContent = check.message; errEl.hidden = false; }
+      if (input) { input.classList.add('is-invalid'); input.focus({ preventScroll: true }); }
+      return;
+    }
+    const name = check.name;
+
+    if (!db) {
+      showDialog({ tone: 'error', title: '还没连接数据库', text: '请先在 index.html 顶部填入 Supabase 地址和 anon key。' });
+      return;
+    }
+
+    // 校验 1：时段是否已被占
+    if (findActiveBooking(slot)) {
+      closeSheet();
+      showDialog({ tone: 'error', title: '这个时段刚被预约了', text: '有人比你快一步，刷新后换一个空档吧。' });
+      refresh({ silent: true });
+      return;
+    }
+
+    // 校验 2：已过期
+    if (slot.start.getTime() <= Date.now()) {
+      closeSheet();
+      showDialog({ tone: 'warning', title: '时段已过期', text: '这个时段已经开始，选一个更晚的时段吧。' });
+      refresh({ silent: true });
+      return;
+    }
+
+    // 校验 3：同姓名 3 个上限（只算未过期、未取消）
+    const now = Date.now();
+    const activeMine = state.bookings.filter(function (b) {
+      return b.status === 'active' &&
+        normalizeName(b.name) === normalizeName(name) &&
+        new Date(b.slot_end).getTime() > now;
+    });
+    if (activeMine.length >= MAX_ACTIVE) {
+      showDialog({
+        tone: 'warning',
+        title: '已达预约上限',
+        text: '每人最多同时预约 ' + MAX_ACTIVE + ' 个时段，请先取消部分预约。'
+      });
+      return;
+    }
+
+    setBusy(true);
+    let res;
+    try {
+      res = await db.from('bookings').insert({
+        slot_date: slot.dateKey,
+        slot_start: slot.start.toISOString(),
+        slot_end: slot.end.toISOString(),
+        name: name
+      });
+    } catch (e) {
+      res = { error: e };
+    }
+    setBusy(false);
+
+    if (res.error) {
+      const mapped = mapBookingError(res.error);
+      await refresh({ silent: true });
+      showDialog(mapped);
+      return;
+    }
+
+    // 成功：记住姓名、关抽屉、刷新、提示
+    state.name = name;
+    persistName(name);
+    syncNameInput();
+    closeSheet();
+    await refresh({ silent: true });
+    showDialog({
+      tone: 'success',
+      title: '预约成功',
+      text: fmtDateCn(slot.dateKey) + ' ' + slotRangeLabel(slot.dateKey, slot.start, slot.end) +
+            '，名字已经挂在这个时段上了。'
+    });
+  }
+
+  /** 取消预约：DB 里只有这个 RPC 能改状态，客户端没有 update/delete 权限 */
+  async function requestCancel(bookingId) {
+    const b = state.bookings.filter(function (x) { return x.id === bookingId; })[0];
+    if (!b) return;
+
+    const startMs = new Date(b.slot_start).getTime();
+    if (startMs - Date.now() < CANCEL_LOCK_MIN * 60000) {
+      showDialog({
+        tone: 'warning',
+        title: '无法取消',
+        text: '距开场不足 ' + CANCEL_LOCK_MIN + ' 分钟，这个预约已经锁定。'
+      });
+      return;
+    }
+
+    const agreed = await showDialog({
+      tone: 'confirm',
+      title: '取消这次预约？',
+      text: fmtDateCn(b.slot_date) + ' ' + slotRangeLabel(b.slot_date, new Date(b.slot_start), new Date(b.slot_end)) +
+            '，取消后这个时段会重新开放给同学。',
+      okText: '取消预约',
+      cancelText: '再想想',
+      showCancel: true,
+      danger: true
+    });
+    if (!agreed) return;
+
+    if (!db) return;
+
+    let res;
+    try {
+      res = await db.rpc('cancel_booking', { p_id: bookingId, p_name: b.name });
+    } catch (e) {
+      res = { error: e };
+    }
+
+    if (res.error) {
+      showDialog({ tone: 'error', title: '取消失败', text: res.error.message || '请稍后重试' });
+      return;
+    }
+
+    const code = String(res.data || '');
+    if (code === 'ok') {
+      await refresh({ silent: true });
+      showDialog({ tone: 'success', title: '取消成功', text: '这个时段已经重新开放了。' });
+    } else if (code === 'too_late') {
+      showDialog({ tone: 'warning', title: '无法取消', text: '距开场不足 ' + CANCEL_LOCK_MIN + ' 分钟，预约已锁定。' });
+    } else if (code === 'name_mismatch') {
+      showDialog({ tone: 'error', title: '取消失败', text: '这个预约不在该姓名名下。' });
+    } else if (code === 'not_active' || code === 'not_found') {
+      showDialog({ tone: 'info', title: '该预约已失效', text: '可能已经被取消过了。' });
+      await refresh({ silent: true });
+    } else {
+      showDialog({ tone: 'error', title: '取消失败', text: '未知状态：' + code });
+    }
+
+    if (state.sheet === 'mine') renderMineList();
+  }
+
+  /** 提交中的按钮状态 */
+  function setBusy(busy) {
+    state.busy = busy;
+    const btn = document.getElementById('sheetConfirm');
+    if (btn) {
+      btn.disabled = busy;
+      btn.textContent = busy ? '提交中…' : '确认预约';
+    }
+  }
+
+  /** 把数据库/网络错误翻译成人话 */
+  function mapBookingError(error) {
+    const code = String((error && error.code) || '');
+    const msg = String((error && error.message) || '') + ' ' + String((error && error.details) || '');
+
+    if (code === '23505' || msg.indexOf('bookings_active_slot_uniq') !== -1 || msg.indexOf('duplicate key') !== -1) {
+      return { tone: 'error', title: '这个时段刚被抢走了', text: '同一时段只能一个人，刷新后再选一个空档。' };
+    }
+    if (msg.indexOf('LIMIT_REACHED') !== -1) {
+      return { tone: 'warning', title: '已达预约上限', text: '每人最多同时预约 ' + MAX_ACTIVE + ' 个时段，请先取消部分预约。' };
+    }
+    if (msg.indexOf('SLOT_EXPIRED') !== -1) {
+      return { tone: 'warning', title: '时段已过期', text: '这个时段已经开始，不能再预约。' };
+    }
+    if (msg.indexOf('bookings_name_charset') !== -1 || msg.indexOf('bookings_name_len') !== -1) {
+      return { tone: 'error', title: '姓名格式不对', text: '姓名需 2–10 个中文或字母。' };
+    }
+    return { tone: 'error', title: '提交失败', text: msg || '请检查网络后重试。' };
+  }
+
+  /* ==========================================================================
+     7. 渲染层
+     ========================================================================== */
+  function renderAll() {
+    renderBanner();
+    updateDateStrip();
+    renderDayPanel();
+    renderSlots();
+    renderFooter();
+  }
+
+  /* ---------- 7.1 日期栏（标准日历日期） ---------- */
+  function buildDateStrip() {
+    const t = todayKey();
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < BOOKING_DAYS; i++) {
+      const key = shiftDay(t, i);
+      const d = keyToDate(key);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'date-card';
+      btn.dataset.date = key;
+      btn.setAttribute('aria-label', fmtDateCn(key));
+      btn.innerHTML =
+        '<span class="dw">' + (i === 0 ? '今天' : WEEK_CN[d.getDay()]) + '</span>' +
+        '<span class="dd">' + d.getDate() + '</span>' +
+        '<span class="dm">' + (d.getMonth() + 1) + '月</span>';
+      frag.appendChild(btn);
+    }
+    el.dateStrip.innerHTML = '';
+    el.dateStrip.appendChild(frag);
+    updateDateStrip(true);
+  }
+
+  function updateDateStrip(forceScroll) {
+    const t = todayKey();
+    const cards = el.dateStrip.querySelectorAll('.date-card');
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
+      card.classList.toggle('is-selected', card.dataset.date === state.selected);
+      card.classList.toggle('is-today', card.dataset.date === t);
+      card.setAttribute('aria-pressed', card.dataset.date === state.selected ? 'true' : 'false');
+    }
+    if (forceScroll || lastSelectedKey !== state.selected) {
+      lastSelectedKey = state.selected;
+      const sel = el.dateStrip.querySelector('.is-selected');
+      if (sel) {
+        const target = sel.offsetLeft - (el.dateStrip.clientWidth - sel.offsetWidth) / 2;
+        el.dateStrip.scrollTo({ left: Math.max(0, target), behavior: 'smooth' });
+      }
+    }
+  }
+
+  /* ---------- 7.2 当日概况 ---------- */
+  function renderDayPanel() {
+    const slots = buildSlots(state.selected);
+    const now = Date.now();
+    let free = 0, occupied = 0;
+    const ticks = [];
+
+    slots.forEach(function (slot) {
+      const booking = findActiveBooking(slot);
+      const started = slot.start.getTime() <= now;
+      if (booking) {
+        occupied++;
+        ticks.push(isMyName(booking.name) ? 'mine' : 'booked');
+      } else if (started) {
+        ticks.push('past');
+      } else {
+        free++;
+        ticks.push('free');
+      }
+    });
+
+    el.dayDate.textContent = fmtDateCn(state.selected);
+    el.dayTag.textContent = relLabel(state.selected);
+    el.dayTag.classList.toggle('is-today', state.selected === todayKey());
+    el.btnToday.hidden = state.selected === todayKey();
+    el.dayStat.innerHTML = '可预约 <b>' + free + '</b> 段 · 已占用 <b>' + occupied + '</b> 段';
+    el.ticks.innerHTML = ticks.map(function (s) {
+      return '<span class="tick tick-' + s + '"></span>';
+    }).join('');
+    el.slotsTitle.textContent = state.selected === todayKey() ? '今天全部时段' : fmtDateCn(state.selected) + ' 时段';
+  }
+
+  /* ---------- 7.3 时段卡片 ---------- */
+  function slotRowHtml(slot, now) {
+    const booking = findActiveBooking(slot);
+    const started = slot.start.getTime() <= now;
+    const mine = booking && isMyName(booking.name);
+
+    let cls, status, sub, action = '';
+
+    if (booking && started) {
+      cls = 'is-past';
+      status = '已结束';
+      sub = escapeHtml(booking.name) + ' · 该时段已过期';
+    } else if (booking && mine) {
+      const canCancel = slot.start.getTime() - now >= CANCEL_LOCK_MIN * 60000;
+      cls = 'is-mine';
+      status = '我的预约 · ' + escapeHtml(booking.name);
+      sub = canCancel ? '开场前 30 分钟以上可取消' : '已进入 30 分钟锁定，不可取消';
+      action = '<button class="btn btn-danger btn-cancel" type="button" data-action="cancel" data-id="' +
+        escapeHtml(booking.id) + '"' + (canCancel ? '' : ' disabled') +
+        ' aria-label="取消这个预约">取消</button>';
+    } else if (booking) {
+      cls = 'is-booked';
+      status = '已占用 · ' + escapeHtml(booking.name);
+      sub = '这个时段已经被预约';
+    } else if (started) {
+      cls = 'is-past';
+      status = '已过期';
+      sub = '时段已开始，不可预约';
+    } else {
+      cls = 'is-free';
+      status = '可预约';
+      sub = slot.crossDay ? '次日 ' + fmtClock(slot.start) + '—' + fmtClock(slot.end) + ' · 空闲' : '30 分钟 · 空闲';
+      action = '<button class="btn btn-book" type="button" data-action="book" data-key="' +
+        escapeHtml(slot.key) + '">预约</button>';
+    }
+
+    return '' +
+      '<div class="slot ' + cls + '" data-key="' + escapeHtml(slot.key) + '"' +
+            (cls === 'is-free' ? ' data-action="book"' : '') + '>' +
+        '<div class="slot-gutter">' +
+          (slot.crossDay ? '<span class="slot-crossday">次日</span>' : '') +
+          '<span class="slot-start">' + fmtClock(slot.start) + '</span>' +
+          '<span class="slot-end">' + fmtClock(slot.end) + '</span>' +
+        '</div>' +
+        '<div class="slot-card">' +
+          '<div class="slot-main">' +
+            '<div class="slot-status">' + status + '</div>' +
+            '<div class="slot-sub">' + sub + '</div>' +
+          '</div>' +
+          (action ? '<div class="slot-action">' + action + '</div>' : '') +
+        '</div>' +
+      '</div>';
+  }
+
+  function renderSlots() {
+    if (!CONFIGURED) {
+      el.slotList.innerHTML = '<div class="empty">还没连接数据库。<br>在 index.html 顶部填入 Supabase 地址和 anon key 后刷新，就能开始预约。</div>';
+      return;
+    }
+    if (state.loading && state.bookings.length === 0) {
+      el.slotList.innerHTML = new Array(5).fill('<div class="skeleton"></div>').join('');
+      return;
+    }
+
+    const now = Date.now();
+    const slots = buildSlots(state.selected);
+    let hasFree = false;
+    const html = slots.map(function (slot) {
+      if (!findActiveBooking(slot) && slot.start.getTime() > now) hasFree = true;
+      return slotRowHtml(slot, now);
+    }).join('');
+
+    el.slotList.innerHTML = html +
+      (hasFree ? '' : '<div class="empty">这一天的时段都过去了或被约满了，换一天看看吧。</div>');
+  }
+
+  function renderFooter() {
+    if (!CONFIGURED) {
+      el.syncNote.textContent = '未连接数据库 · 仅预览界面';
+      return;
+    }
+    if (state.loadError) {
+      el.syncNote.textContent = '同步失败 · 下拉刷新或点右上角重试';
+      return;
+    }
+    if (!state.syncedAt) {
+      el.syncNote.textContent = '正在同步…';
+      return;
+    }
+    el.syncNote.textContent = '已同步 ' + fmtClock(state.syncedAt) + ' · 每 60 秒自动刷新';
+  }
+
+  /* ---------- 7.4 提示条 ---------- */
+  function renderBanner() {
+    if (!CONFIGURED) {
+      showBanner('warn', '还没连接数据库',
+        '把 index.html 顶部两行换成自己的 Supabase 项目地址和 anon key，所有同学就能共享同一份预约表。', '', null);
+      return;
+    }
+    if (!window.supabase) {
+      showBanner('error', 'Supabase SDK 没加载成功', '检查网络或 CDN 是否被拦截，然后刷新页面。', '', null);
+      return;
+    }
+    if (state.loadError) {
+      showBanner('error', '数据拉取失败', state.loadError, '重试', function () { refresh(); });
+      return;
+    }
+    el.banner.hidden = true;
+  }
+
+  function showBanner(tone, title, text, actionText, handler) {
+    el.banner.hidden = false;
+    el.banner.dataset.tone = tone;
+    el.bannerIcon.innerHTML = tone === 'error' ? ICON.alert : ICON.info;
+    el.bannerTitle.textContent = title;
+    el.bannerText.textContent = text;
+    if (actionText && handler) {
+      el.bannerAction.hidden = false;
+      el.bannerAction.textContent = actionText;
+      el.bannerAction.onclick = handler;
+    } else {
+      el.bannerAction.hidden = true;
+      el.bannerAction.onclick = null;
+    }
+  }
+
+  /* ==========================================================================
+     8. 抽屉 / 弹窗
+     ========================================================================== */
+  function openSheet(title, html) {
+    el.sheetTitle.textContent = title;
+    el.sheetBody.innerHTML = html;
+    el.sheetRoot.hidden = false;
+    document.body.classList.add('is-locked');
+    requestAnimationFrame(function () {
+      el.sheetRoot.classList.add('is-open');
+    });
+  }
+
+  function closeSheet() {
+    el.sheetRoot.classList.remove('is-open');
+    document.body.classList.remove('is-locked');
+    state.sheet = null;
+    setTimeout(function () {
+      // 若这期间又打开了新的抽屉，就不要清空内容
+      if (el.sheetRoot.classList.contains('is-open')) return;
+      el.sheetRoot.hidden = true;
+      el.sheetBody.innerHTML = '';
+    }, 220);
+  }
+
+  /* ---------- 8.1 预约确认抽屉 ---------- */
+  function openBookSheet(slotKey) {
+    if (!CONFIGURED) {
+      showDialog({ tone: 'info', title: '还没连接数据库', text: '先在 index.html 里填好 Supabase 地址和 anon key，再来预约。' });
+      return;
+    }
+    const slots = buildSlots(state.selected);
+    const slot = slots.filter(function (s) { return s.key === slotKey; })[0];
+    if (!slot) return;
+
+    if (slot.start.getTime() <= Date.now()) {
+      showDialog({ tone: 'warning', title: '时段已过期', text: '这个时段已经开始，换一个空档吧。' });
+      refresh({ silent: true });
+      return;
+    }
+    if (findActiveBooking(slot)) {
+      showDialog({ tone: 'error', title: '这个时段已被预约', text: '刷新一下，看看别的空档。' });
+      refresh({ silent: true });
+      return;
+    }
+
+    state.sheet = 'book';
+    openSheet('确认预约',
+      '<div class="sheet-slot">' +
+        '<div class="sheet-time">' + fmtClock(slot.start) + '<span class="dash">—</span>' + fmtClock(slot.end) + '</div>' +
+        '<div class="sheet-date">' + fmtDateCn(state.selected) + (slot.crossDay ? ' · 次日凌晨' : '') + '</div>' +
+      '</div>' +
+      '<label class="field-label" for="sheetName">预约人</label>' +
+      '<input id="sheetName" class="field-input" type="text" maxlength="10" autocomplete="name" ' +
+             'placeholder="填写真实姓名，2–10 个中文或字母" value="' + escapeHtml(state.name) + '">' +
+      '<p class="field-error" id="sheetError" hidden></p>' +
+      '<button class="btn btn-primary btn-block" id="sheetConfirm" type="button">确认预约</button>' +
+      '<p class="sheet-tip">同姓名最多同时 3 个预约；开场前 30 分钟内不能取消。</p>'
+    );
+
+    const input = document.getElementById('sheetName');
+    const errEl = document.getElementById('sheetError');
+    const confirmBtn = document.getElementById('sheetConfirm');
+
+    setTimeout(function () {
+      if (input) input.focus({ preventScroll: true });
+    }, 230);
+
+    if (input) {
+      input.addEventListener('input', function () {
+        input.classList.remove('is-invalid');
+        if (errEl) errEl.hidden = true;
+      });
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitBooking(slot, input.value);
+        }
+      });
+    }
+    if (confirmBtn) {
+      confirmBtn.addEventListener('click', function () {
+        submitBooking(slot, input ? input.value : '');
+      });
+    }
+  }
+
+  /* ---------- 8.2 我的预约抽屉 ---------- */
+  function openMineSheet() {
+    state.sheet = 'mine';
+    state.mineName = state.name;
+
+    openSheet('我的预约',
+      '<div class="mine-search">' +
+        '<input id="mineName" class="field-input" type="text" maxlength="10" placeholder="输入姓名查询" value="' +
+          escapeHtml(state.mineName) + '">' +
+        '<button class="btn btn-soft" id="mineQuery" type="button">查询</button>' +
+      '</div>' +
+      '<p class="mine-summary" id="mineSummary"></p>' +
+      '<div class="mine-list" id="mineList"></div>' +
+      '<p class="sheet-tip">记录按时间排序，已过期和已取消的预约会置灰显示。</p>'
+    );
+
+    const input = document.getElementById('mineName');
+    const query = document.getElementById('mineQuery');
+    function run() {
+      state.mineName = input ? input.value : '';
+      renderMineList();
+    }
+    if (query) query.addEventListener('click', run);
+    if (input) {
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); run(); }
+      });
+    }
+    renderMineList();
+  }
+
+  function renderMineList() {
+    const box = document.getElementById('mineList');
+    const summary = document.getElementById('mineSummary');
+    if (!box || !summary) return;
+
+    const raw = state.mineName;
+    const check = validateName(raw);
+    if (!check.ok) {
+      summary.textContent = String(raw).trim() ? check.message : '输入姓名，查看该姓名下的全部预约';
+      box.innerHTML = '<div class="empty">' + (String(raw).trim() ? '姓名格式不对，查询不了' : '还没有输入姓名') + '</div>';
+      return;
+    }
+
+    const list = state.bookings.filter(function (b) {
+      return normalizeName(b.name) === normalizeName(check.name);
+    }).sort(function (a, b) {
+      return new Date(a.slot_start) - new Date(b.slot_start);
+    });
+
+    const now = Date.now();
+    const activeCount = list.filter(function (b) {
+      return b.status === 'active' && new Date(b.slot_end).getTime() > now;
+    }).length;
+
+    summary.innerHTML = '共 <b>' + list.length + '</b> 条记录 · 有效 <b>' + activeCount + '</b> 条';
+
+    if (!list.length) {
+      box.innerHTML = '<div class="empty">这个姓名下还没有预约记录</div>';
+      return;
+    }
+    box.innerHTML = list.map(mineItemHtml).join('');
+  }
+
+  function mineItemHtml(b) {
+    const start = new Date(b.slot_start);
+    const end = new Date(b.slot_end);
+    const now = Date.now();
+    const started = start.getTime() <= now;
+    const cancelled = b.status === 'cancelled';
+    const canCancel = !cancelled && !started && (start.getTime() - now >= CANCEL_LOCK_MIN * 60000);
+
+    let chip = '<span class="chip chip-ok">待使用</span>';
+    if (cancelled) chip = '<span class="chip chip-mute">已取消</span>';
+    else if (started) chip = '<span class="chip chip-mute">已过期</span>';
+    else if (!canCancel) chip = '<span class="chip chip-warn">临近开场</span>';
+
+    let cancelBtn = '';
+    if (!cancelled && !started) {
+      cancelBtn = '<button class="btn btn-danger btn-sm" type="button" data-action="cancel" data-id="' +
+        escapeHtml(b.id) + '"' + (canCancel ? '' : ' disabled') +
+        ' aria-label="取消这个预约">取消</button>';
+    }
+
+    return '<div class="mine-item ' + (cancelled ? 'is-cancelled' : (started ? 'is-past' : '')) + '">' +
+      '<div class="mine-main">' +
+        '<div class="mine-time">' + fmtDateCn(b.slot_date) +
+          '<span class="mine-dash">·</span>' + slotRangeLabel(b.slot_date, start, end) + '</div>' +
+        '<div class="mine-sub">' + escapeHtml(b.name) + (started ? ' · 已结束' : ' · 30 分钟') + '</div>' +
+      '</div>' +
+      '<div class="mine-side">' + chip + cancelBtn + '</div>' +
+    '</div>';
+  }
+
+  /* ---------- 8.3 居中弹窗 ---------- */
+  let dialogResolve = null;
+
+  function showDialog(options) {
+    const o = Object.assign({
+      tone: 'info', title: '', text: '', okText: '知道了',
+      cancelText: '再想想', showCancel: false, danger: false
+    }, options || {});
+
+    const iconMap = { success: ICON.check, error: ICON.close, warning: ICON.alert, info: ICON.info, confirm: ICON.question };
+    el.dialogIcon.className = 'dialog-icon tone-' + o.tone;
+    el.dialogIcon.innerHTML = iconMap[o.tone] || ICON.info;
+    el.dialogTitle.textContent = o.title;
+    el.dialogText.textContent = o.text;
+    el.dialogOk.textContent = o.okText;
+    el.dialogCancel.textContent = o.cancelText;
+    el.dialogCancel.hidden = !o.showCancel;
+    el.dialogOk.className = 'btn ' + (o.danger ? 'btn-danger-solid' : 'btn-primary');
+
+    el.dialogRoot.hidden = false;
+    requestAnimationFrame(function () { el.dialogRoot.classList.add('is-open'); });
+
+    // 如果上一个弹窗还挂着，先按"取消"结束它，避免 Promise 永远不 resolve
+    if (dialogResolve) {
+      const prev = dialogResolve;
+      dialogResolve = null;
+      prev(false);
+    }
+
+    return new Promise(function (resolve) {
+      dialogResolve = resolve;
+    });
+  }
+
+  function closeDialog(result) {
+    el.dialogRoot.classList.remove('is-open');
+    const done = dialogResolve;
+    dialogResolve = null;
+    setTimeout(function () { el.dialogRoot.hidden = true; }, 180);
+    if (done) done(result);
+  }
+
+  /* ==========================================================================
+     9. 本地姓名记忆
+     ========================================================================== */
+  function readName() {
+    try { return localStorage.getItem(LS_NAME_KEY) || ''; } catch (e) { return ''; }
+  }
+  function persistName(name) {
+    try { localStorage.setItem(LS_NAME_KEY, name); } catch (e) { /* 隐私模式忽略 */ }
+  }
+  function syncNameInput() {
+    if (document.activeElement !== el.nameInput) el.nameInput.value = state.name;
+  }
+
+  /* ==========================================================================
+     10. 交互绑定
+     ========================================================================== */
+  function bindEvents() {
+    /* 日期切换 */
+    el.dateStrip.addEventListener('click', function (e) {
+      const card = e.target.closest('.date-card');
+      if (!card) return;
+      state.selected = card.dataset.date;
+      updateDateStrip();
+      renderDayPanel();
+      renderSlots();
+    });
+
+    /* 时段操作（事件委托，抽屉内取消按钮也走这里） */
+    document.addEventListener('click', function (e) {
+      const target = e.target.closest('[data-action]');
+      if (!target) return;
+      const action = target.dataset.action;
+
+      if (action === 'book') {
+        const key = target.dataset.key ||
+          (target.closest('.slot') ? target.closest('.slot').dataset.key : '');
+        if (key) openBookSheet(key);
+      } else if (action === 'cancel') {
+        requestCancel(target.dataset.id);
+      } else if (action === 'close-sheet') {
+        closeSheet();
+      } else if (action === 'dialog-cancel') {
+        if (dialogResolve) closeDialog(false);
+      }
+    });
+
+    /* 姓名输入 */
+    el.nameInput.addEventListener('input', function (e) {
+      state.name = e.target.value;
+      el.nameInput.classList.remove('is-invalid');
+      persistName(state.name);
+      renderDayPanel();
+      renderSlots();
+    });
+    el.nameInput.addEventListener('blur', function () {
+      const trimmed = state.name.trim();
+      if (trimmed !== state.name) {
+        state.name = trimmed;
+        el.nameInput.value = trimmed;
+        persistName(trimmed);
+        renderDayPanel();
+        renderSlots();
+      }
+      if (state.name && !validateName(state.name).ok) {
+        el.nameInput.classList.add('is-invalid');
+      }
+    });
+    el.nameInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') el.nameInput.blur();
+    });
+
+    /* 我的预约 */
+    el.btnMine.addEventListener('click', function () {
+      state.name = el.nameInput.value.trim();
+      persistName(state.name);
+      openMineSheet();
+    });
+
+    /* 刷新 */
+    el.btnRefresh.addEventListener('click', function () {
+      el.btnRefresh.classList.add('is-spinning');
+      const done = function () { el.btnRefresh.classList.remove('is-spinning'); };
+      if (!CONFIGURED) { setTimeout(done, 400); return; }
+      refresh().then(done, done);
+    });
+
+    /* 回到今天 */
+    el.btnToday.addEventListener('click', function () {
+      state.selected = todayKey();
+      updateDateStrip(true);
+      renderDayPanel();
+      renderSlots();
+    });
+
+    /* 弹窗按钮 */
+    el.dialogOk.addEventListener('click', function () { closeDialog(true); });
+    el.dialogCancel.addEventListener('click', function () { closeDialog(false); });
+
+    /* 键盘 */
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      if (!el.dialogRoot.hidden) { closeDialog(false); return; }
+      if (!el.sheetRoot.hidden) closeSheet();
+    });
+
+    /* 切回页面时静默刷新 */
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && db) refresh({ silent: true });
+    });
+  }
+
+  /* ==========================================================================
+     11. 定时器：时钟 / 过期状态 / 轮询
+     ========================================================================== */
+  function updateClock() {
+    const d = new Date();
+    el.clockText.textContent =
+      (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK_CN[d.getDay()] + ' ' + fmtClock(d);
+  }
+
+  function tick() {
+    updateClock();
+
+    const t = todayKey();
+    if (t !== state.today) {
+      // 跨零点：重建日期栏，选中的日期若已过期则跳回今天
+      state.today = t;
+      if (state.selected < t) state.selected = t;
+      buildDateStrip();
+    }
+    renderDayPanel();
+    renderSlots();
+  }
+
+  /* ==========================================================================
+     12. 实时订阅（可选）
+     ========================================================================== */
+  let refreshTimer = null;
+  function scheduleRefresh() {
+    if (refreshTimer) clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(function () {
+      refreshTimer = null;
+      refresh({ silent: true });
+    }, 400);
+  }
+
+  function subscribeRealtime() {
+    if (!db) return;
+    try {
+      db.channel('bookings-live')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, scheduleRefresh)
+        .subscribe();
+    } catch (e) {
+      // 实时通道失败不影响主流程，轮询仍在兜底
+    }
+  }
+
+  /* ==========================================================================
+     13. 初始化
+     ========================================================================== */
+  function init() {
+    state.name = readName();
+    el.nameInput.value = state.name;
+
+    buildDateStrip();
+    updateClock();
+    bindEvents();
+    renderAll();
+
+    if (!CONFIGURED || !window.supabase) {
+      state.loading = false;
+      renderAll();
+      return;
+    }
+
+    db = initClient();
+    refresh();
+    subscribeRealtime();
+
+    // 每 30 秒刷新时钟与过期状态；每 60 秒静默拉一次数据兜底
+    setInterval(tick, 30000);
+    setInterval(function () {
+      if (document.visibilityState === 'visible') refresh({ silent: true });
+    }, 60000);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
