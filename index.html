@@ -737,8 +737,8 @@ b{font-weight:650;}
   /* ==========================================================================
      1. 配置区 —— 只需要改这两行
      ========================================================================== */
-  const SUPABASE_URL = 'https://sb_publishable_0RnuGnV4SnxdJw2daSngZw_LfY6VU_n.supabase.co';
-  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVucmNkYWdyeHFsd2F0ZG5yY2x6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2NDUzOTIsImV4cCI6MjExMzIyMTM5Mn0.v36qogK_LmDsz3pce7xLSiXIE7N3lZMTzWtksHA15qQ';
+  const SUPABASE_URL = 'https://enrcdagrxqlwatdnrclz.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_0RnuGnV4SnxdJw2daSngZw_LfY6VU_n';
 
   /* ==========================================================================
      2. 业务常量
@@ -753,7 +753,21 @@ b{font-weight:650;}
   const LS_NAME_KEY       = 'dormBath.bookingName';
   const WEEK_CN           = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
+  /* 配置自检：最常见的错误是把密钥误填进 URL（或把网址填进密钥），
+     这里先单独识别出来，避免只报一个含糊的"数据拉取失败"。 */
+  const CONFIG_ERROR = (function () {
+    if (SUPABASE_URL.indexOf('YOUR-PROJECT-REF') !== -1) return '';
+    if (/^(https?:\/\/)?(sb_publishable_|sb_secret_|ey[A-Za-z0-9_-]+\.)/.test(SUPABASE_URL)) {
+      return '第 740 行的 SUPABASE_URL 填成了密钥。这里要填 https://项目ref.supabase.co 这样的网址。';
+    }
+    if (SUPABASE_ANON_KEY.indexOf('http') === 0) {
+      return '第 741 行的 SUPABASE_ANON_KEY 填成了网址。这里要填 sb_publishable_ 开头的公钥，或 anon public 那一长串。';
+    }
+    return '';
+  })();
+
   const CONFIGURED =
+    !CONFIG_ERROR &&
     SUPABASE_URL.indexOf('YOUR-PROJECT-REF') === -1 &&
     /^https?:\/\//.test(SUPABASE_URL) &&
     SUPABASE_ANON_KEY.indexOf('YOUR-ANON') === -1 &&
@@ -1279,7 +1293,9 @@ b{font-weight:650;}
 
   function renderSlots() {
     if (!CONFIGURED) {
-      el.slotList.innerHTML = '<div class="empty">还没连接数据库。<br>在 index.html 顶部填入 Supabase 地址和 anon key 后刷新，就能开始预约。</div>';
+      el.slotList.innerHTML = '<div class="empty">' +
+        (CONFIG_ERROR || '还没连接数据库。<br>在 index.html 顶部填入 Supabase 地址和 anon key 后刷新，就能开始预约。') +
+        '</div>';
       return;
     }
     if (state.loading && state.bookings.length === 0) {
@@ -1318,8 +1334,12 @@ b{font-weight:650;}
   /* ---------- 7.4 提示条 ---------- */
   function renderBanner() {
     if (!CONFIGURED) {
-      showBanner('warn', '还没连接数据库',
-        '把 index.html 顶部两行换成自己的 Supabase 项目地址和 anon key，所有同学就能共享同一份预约表。', '', null);
+      if (CONFIG_ERROR) {
+        showBanner('error', '配置填错了', CONFIG_ERROR, '', null);
+      } else {
+        showBanner('warn', '还没连接数据库',
+          '把 index.html 顶部两行换成自己的 Supabase 项目地址和 anon key，所有同学就能共享同一份预约表。', '', null);
+      }
       return;
     }
     if (!window.supabase) {
